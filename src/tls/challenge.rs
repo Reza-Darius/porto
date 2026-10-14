@@ -5,7 +5,7 @@ use std::{
 
 use anyhow::Result;
 use hyper::{Request, Response, StatusCode, server::conn::http1, service};
-use hyper_util::{rt::TokioIo};
+use hyper_util::rt::TokioIo;
 use instant_acme::KeyAuthorization;
 use parking_lot::{MappedMutexGuard, Mutex, MutexGuard};
 use pin_project_lite::pin_project;

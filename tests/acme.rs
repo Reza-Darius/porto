@@ -7,7 +7,7 @@ use std::time::Duration;
 use anyhow::{Result, anyhow};
 use http::StatusCode;
 use porto::errors::TraceError;
-use porto::tls::{AcmeConfig, AcmeProvider, ChallStoreHandle, PortoACME, setup_chall_server};
+use porto::tls::{AcmeConfig, AcmeProvider, PortoACME, setup_chall_server};
 use porto::utils::Domain;
 use reqwest::dns::Resolve;
 use reqwest::{Certificate, ClientBuilder};
@@ -40,8 +40,8 @@ static DIR_INIT: Once = Once::new();
 /// helper function to reset saved certificates
 fn setup_dir() {
     DIR_INIT.call_once(|| {
-        let _ = std::fs::remove_dir_all(CRED_DIR);
-        let _ = std::fs::create_dir(CRED_DIR);
+        std::fs::remove_dir_all(CRED_DIR).unwrap();
+        std::fs::create_dir(CRED_DIR).unwrap();
     });
 }
 
