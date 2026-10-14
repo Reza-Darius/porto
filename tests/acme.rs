@@ -47,6 +47,9 @@ fn setup_dir() {
 
 /// tests are multi threaded, this makes sure we only use one container instance for all of them
 static PEBBLE: tokio::sync::OnceCell<DockerCompose> = tokio::sync::OnceCell::const_new();
+/// dynamically created root CA of the pebble server which signs our ACME requests
+///
+/// our test clients need to trust this one
 static PEBBLE_CA: tokio::sync::OnceCell<Certificate> = tokio::sync::OnceCell::const_new();
 
 async fn setup_pebble() {
@@ -142,13 +145,7 @@ async fn init_and_issue() -> Result<()> {
 
     setup_pebble().await;
 
-    // setup http1 chall server
-    let chall_store = ChallStoreHandle::new();
-    setup_chall_server(CHALL_LISTEN_ADDR.parse().unwrap(), chall_store.clone());
-
-    // prevent race condition to make sure the chall server is up and running before
-    // initilaizing ACME
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    let chall_store = setup_chall_server(CHALL_LISTEN_ADDR.parse().unwrap()).await?;
 
     // setup TLS server
     let cfg = AcmeConfig {
@@ -162,6 +159,7 @@ async fn init_and_issue() -> Result<()> {
 
     info!("listening for TLS requests on {TLS_LISTEN_ADDR}");
 
+    // setup a test TLS server
     let mut set = tokio::task::JoinSet::new();
     set.spawn(async move {
         while let Ok((con, _)) = tls_listener.accept().await.trace_err() {
@@ -183,6 +181,7 @@ async fn init_and_issue() -> Result<()> {
         Ok::<(), anyhow::Error>(())
     });
 
+    // send a request over TLS
     set.spawn(async {
         let client = get_client(std::iter::once(DEBUG_DNS), TLS_LISTEN_ADDR.parse().unwrap()).await;
 

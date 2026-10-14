@@ -4,8 +4,8 @@ use std::{
 };
 
 use anyhow::Result;
-use hyper::{Request, Response, StatusCode, server::conn::http1};
-use hyper_util::{rt::TokioIo, service::TowerToHyperService};
+use hyper::{Request, Response, StatusCode, server::conn::http1, service};
+use hyper_util::{rt::TokioIo};
 use instant_acme::KeyAuthorization;
 use parking_lot::{MappedMutexGuard, Mutex, MutexGuard};
 use pin_project_lite::pin_project;
@@ -55,16 +55,45 @@ impl ChallStoreHandle {
     }
 }
 
-// OPTIMIZE: setup and tear this down as needed
-pub fn setup_chall_server(addr: SocketAddr, store: ChallStoreHandle) {
-    tokio::spawn(async move {
-        let listener = TcpListener::bind(addr).await.inspect_err(|e| error!(%e))?;
-        let svc = Http1ChallSvc::new(store);
+pub async fn setup_chall_server(addr: SocketAddr) -> Result<ChallStoreHandle> {
+    let listener = TcpListener::bind(addr).await.inspect_err(|e| error!(%e))?;
+    let chall_store = ChallStoreHandle::new();
+    let cs_clone = chall_store.clone();
 
+    tokio::spawn(async move {
         info!("http chall server listening on {addr}");
+        let store = cs_clone.clone();
 
         while let Ok(con) = listener.accept().await {
-            let svc = TowerToHyperService::new(svc.clone());
+            let store = store.clone();
+
+            let svc = service::service_fn(move |req: Request<_>| {
+                let s = store.clone();
+                async move {
+                    // http://<YOUR_DOMAIN>/.well-known/acme-challenge/<TOKEN>
+                    let Some(uri_token) = req
+                        .uri()
+                        .path()
+                        .strip_prefix("/.well-known/acme-challenge/")
+                    else {
+                        warn!(uri = req.uri().path(), "unknown URI");
+                        return Ok(bad_request());
+                    };
+
+                    debug!(uri_token, "got ACME token");
+
+                    let resp = match s.get_challenge(uri_token) {
+                        Some(key) => Response::new(full(key.as_str().to_string())),
+                        None => {
+                            warn!("no key authorization found for token!");
+                            response(StatusCode::NOT_FOUND)
+                        }
+                    };
+                    Ok::<_, Infallible>(resp)
+                }
+            });
+
+            // let svc = TowerToHyperService::new(svc.clone());
             http1::Builder::new()
                 .serve_connection(TokioIo::new(con.0), svc)
                 .await
@@ -72,6 +101,8 @@ pub fn setup_chall_server(addr: SocketAddr, store: ChallStoreHandle) {
         }
         Ok::<(), anyhow::Error>(())
     });
+
+    Ok(chall_store)
 }
 
 #[derive(Clone)]
