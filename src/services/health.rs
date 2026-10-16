@@ -22,23 +22,23 @@ struct HealthService {
     config: HealthServiceConfig,
 
     /// this queue corresponds with the alive_backend table
-    alive_q: Queue<QEntry>,
+    alive_q: Queue<Entry>,
     alive_t: RouteTable, // the alive peers live in the peertable
 
     /// this is a unique queue only the health worker cares about
-    dead_q: Queue<QEntry>,
+    dead_q: Queue<Entry>,
     dead_t: HashMap<PeerId, Peer>,
 }
 
 #[derive(Clone, Copy)]
-struct QEntry {
+struct Entry {
     id: PeerId,
     timestamp: Instant,
 }
 
-impl QEntry {
+impl Entry {
     pub fn new(id: PeerId) -> Self {
-        QEntry {
+        Entry {
             id,
             timestamp: Instant::now(),
         }
@@ -53,9 +53,9 @@ impl QEntry {
     }
 }
 
-impl From<PeerId> for QEntry {
+impl From<PeerId> for Entry {
     fn from(value: PeerId) -> Self {
-        QEntry::new(value)
+        Entry::new(value)
     }
 }
 
@@ -145,7 +145,7 @@ impl HealthService {
         }
     }
 
-    async fn check_entry(&mut self, mut entry: QEntry, peer: Peer) {
+    async fn check_entry(&mut self, mut entry: Entry, peer: Peer) {
         entry.reset();
 
         if self.check_peer_alive(&peer).await {
@@ -195,7 +195,7 @@ impl HealthService {
     }
 
     async fn register_new_peer(&mut self, peer: Peer) {
-        let entry = QEntry::new(peer.id());
+        let entry = Entry::new(peer.id());
 
         if self.check_peer_alive(&peer).await {
             debug!(peer = %peer.name(), "peer OK");

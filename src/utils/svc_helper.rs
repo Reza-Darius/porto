@@ -37,17 +37,20 @@ pub fn svc_clone<S: Clone + Sized>(inner: &mut S) -> S {
     std::mem::replace(inner, clone)
 }
 
+/// creates a new boxed future error, suitable for early returns in service impls
 pub fn boxfut_err<R>(e: impl std::fmt::Display) -> SvcBoxFut<R, BoxError> {
     let err: BoxError = e.to_string().into();
     Box::pin(async { Err(err) })
 }
 
+/// creates a new boxed future HTTP response, suitable for early returns in service impls
 pub fn boxfut_res<E>(status: StatusCode) -> SvcBoxFut<Response<Body>, E> {
     let resp = response(status);
     Box::pin(async { Ok(resp) })
 }
 
-pub fn handle_panic(err: Box<dyn Any + Send + 'static>) -> Response<Body> {
+/// handle for tower_http panic middleware
+pub fn panic_handler(err: Box<dyn Any + Send + 'static>) -> Response<Body> {
     let details = if let Some(s) = err.downcast_ref::<String>() {
         s.clone()
     } else if let Some(s) = err.downcast_ref::<&str>() {

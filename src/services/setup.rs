@@ -23,7 +23,7 @@ use crate::{
         setup_health_service,
         upstream::connection_table::{ConnectionConfig, ConnectionService},
     },
-    utils::{HyperService, RouteTable, handle_panic},
+    utils::{HyperService, RouteTable, panic_handler},
 };
 
 pub fn setup_service4(config: &PortoConfig) -> HyperService {
@@ -37,7 +37,7 @@ pub fn setup_service4(config: &PortoConfig) -> HyperService {
             StatusCode::REQUEST_TIMEOUT,
             Duration::from_secs(20),
         ))
-        .layer(CatchPanicLayer::custom(handle_panic))
+        .layer(CatchPanicLayer::custom(panic_handler))
         .layer_fn(HealthEndpoint::new)
         .layer(RateLimitLayer::new(config.global.limit))
         .layer(RequestValidationLayer::new())
@@ -47,7 +47,6 @@ pub fn setup_service4(config: &PortoConfig) -> HyperService {
                 .gzip(true)
                 .compress_when(DefaultPredicate::new().and(PeerCompSettings)),
         )
-        // .layer_fn(setup_response_compresson)
         .layer(NormalizePathLayer::trim_trailing_slash())
         .layer(AddrServiceLayer::new(peers))
         // .service(hyper_client::UpstreamService::new())

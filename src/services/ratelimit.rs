@@ -113,15 +113,14 @@ impl RateLimiterInner {
             let mut interval = tokio::time::interval(CLEANUP_INTERVAL);
             loop {
                 interval.tick().await;
-                rl_clone.cleanup();
+
+                let mut guard = rl_clone.map.lock();
+                guard.retain(|_, bucket| bucket.last_update.elapsed() < BUCKET_TIMEOUT);
+                trace!(len = %guard.len(), "bucket list after cleanup");
             }
         });
+
         rl
-    }
-    fn cleanup(&self) {
-        let mut guard = self.map.lock();
-        guard.retain(|_, bucket| bucket.last_update.elapsed() < BUCKET_TIMEOUT);
-        trace!(len = %guard.len(), "bucket list after cleanup");
     }
 }
 
@@ -184,13 +183,13 @@ where
             };
         };
 
-        let Some(addr) = req.extensions().get::<SocketAddr>() else {
+        let Some(addr) = extract_ip(&req) else {
             return RateLimitFuture::NoAddrFoun;
         };
 
         let _span = trace_span!("rate_limiter", client_addr = %addr.ip()).entered();
 
-        if self.has_token(*addr) {
+        if self.has_token(addr) {
             RateLimitFuture::Ok {
                 fut: self.inner.call(req),
             }
@@ -199,6 +198,16 @@ where
             RateLimitFuture::RateLimited
         }
     }
+}
+
+/// extract the client ip from the "x-forwarded-for" header if present, fallback to socket connection
+fn extract_ip<B>(req: &Request<B>) -> Option<SocketAddr> {
+    req.headers()
+        .get(http::HeaderName::from_lowercase(b"x-forwarded-for").expect("the value is hard coded"))
+        .and_then(|header| header.to_str().ok())
+        .and_then(|h| h.split(',').next())
+        .and_then(|addr| addr.parse().ok())
+        .or_else(|| req.extensions().get::<SocketAddr>().copied())
 }
 
 #[derive(Error, Debug)]

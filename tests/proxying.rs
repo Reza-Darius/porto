@@ -36,7 +36,7 @@ fn setup() -> reqwest::Client {
 }
 
 #[test(tokio::test)]
-async fn proxying() {
+async fn forwarding() {
     let client = setup();
 
     for (domain, _) in PROXIES.iter() {
