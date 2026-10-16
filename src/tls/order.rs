@@ -66,7 +66,6 @@ pub async fn issue_order(
     let cert = CertChainPem::from_string(order.poll_certificate(&RetryPolicy::default()).await?);
 
     debug!("ACME order completed");
-    // debug!("\n{}\n{}", cert, key);
 
     chall_store.clear();
 

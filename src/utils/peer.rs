@@ -262,7 +262,7 @@ pub enum PeerProto {
 }
 
 impl PeerProto {
-    pub fn to_ver(&self) -> http::Version {
+    pub fn as_version(&self) -> http::Version {
         match self {
             PeerProto::Http1 => Version::HTTP_11,
             PeerProto::Http2 => Version::HTTP_2,

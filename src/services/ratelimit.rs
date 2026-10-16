@@ -64,8 +64,7 @@ impl<S> RateLimiter<S> {
 }
 
 impl<S> RateLimiter<S> {
-    pub fn has_token(&self, addr: SocketAddr) -> bool {
-        let addr = addr.ip();
+    pub fn has_token(&self, addr: IpAddr) -> bool {
         match self
             .rl
             .as_ref()
@@ -189,7 +188,7 @@ where
 
         let _span = trace_span!("rate_limiter", client_addr = %addr.ip()).entered();
 
-        if self.has_token(addr) {
+        if self.has_token(addr.ip()) {
             RateLimitFuture::Ok {
                 fut: self.inner.call(req),
             }

@@ -7,7 +7,7 @@ use hyper::header::HOST;
 use hyper::header::HeaderValue;
 use hyper::{HeaderMap, Request, Response, StatusCode, Version};
 use tokio::net::unix::UCred;
-use tracing::debug;
+use tracing::{debug, trace};
 
 use crate::utils::{Body, PeerAddr, empty};
 
@@ -112,8 +112,6 @@ pub fn strip_header(headers: &mut HeaderMap) {
 
 fn add_forward_header<B>(req: &mut Request<B>) {
     if let Some(client_addr) = req.extensions().get::<IpSockAddr>().cloned() {
-        debug!("inserted forward header: {client_addr}");
-
         if let Ok(addr) = HeaderValue::from_str(&client_addr.to_string()) {
             req.headers_mut().insert("X-Forwarded-For", addr);
         } else {
