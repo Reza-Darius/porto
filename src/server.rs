@@ -20,6 +20,9 @@ use crate::services::*;
 use crate::setup::*;
 use crate::utils::*;
 
+/// in seconds
+const SHUTDOWN_TIMEOUT: u8 = 10;
+
 #[instrument(skip_all)]
 pub async fn run(config: &PortoConfig) -> Result<()> {
     let mut ctrl_rx = setup_ctrl_sock(&config.internal.ctrl_sock_path)?;
@@ -79,7 +82,7 @@ pub async fn run(config: &PortoConfig) -> Result<()> {
         _ = graceful.shutdown() => {
             debug!("all connections closed");
         },
-        _ = tokio::time::sleep(std::time::Duration::from_secs(10)) => {
+        _ = tokio::time::sleep(std::time::Duration::from_secs(SHUTDOWN_TIMEOUT as u64)) => {
             debug!("timed out wait for all connections to close");
         }
     }

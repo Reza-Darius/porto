@@ -100,7 +100,7 @@ where
                                 // and reconstruct the response from our cached bits
                                 store.inner.store.insert(
                                     key,
-                                    StoreEntry {
+                                    CacheEntry {
                                         policy: new_policy,
                                         body: entry.body.clone(),
                                     },
@@ -113,7 +113,7 @@ where
                                 let body = body.collect().await?.to_bytes();
                                 store.inner.store.insert(
                                     key,
-                                    StoreEntry {
+                                    CacheEntry {
                                         policy: new_policy,
                                         body: body.clone(),
                                     },
@@ -145,7 +145,7 @@ where
                     let body = resp_body.collect().await?.to_bytes();
                     store.inner.store.insert(
                         key,
-                        StoreEntry {
+                        CacheEntry {
                             policy: new_policy,
                             body: body.clone(),
                         },
@@ -202,14 +202,14 @@ impl Store {
 }
 
 #[derive(Debug, Clone)]
-struct StoreEntry {
+struct CacheEntry {
     policy: CachePolicy,
     body: Bytes,
 }
 
 #[derive(Debug)]
 struct StoreInner {
-    store: Cache<CacheKey, StoreEntry>,
+    store: Cache<CacheKey, CacheEntry>,
 }
 
 #[derive(Debug, Clone, Display, Hash, Eq, PartialEq, PartialOrd, Ord)]
